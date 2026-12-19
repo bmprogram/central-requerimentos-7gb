@@ -242,6 +242,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
   width: 34px; height: 34px; border-radius: 50%; background: var(--cor); color: #fff;
   display: grid; place-items: center; font-family: var(--fonte-c); font-weight: 700; font-size: 1.1rem;
 }
+.passos-depois .passo-num { background: #fff; color: var(--cor); border: 2px solid var(--cor); }
+.passos-depois .passo-num .ic { width: 18px; height: 18px; }
+.depois-sub { color: var(--texto-2); margin-top: 6px; font-size: .95rem; }
 .passo-txt strong { display: block; font-size: 1.03rem; line-height: 1.3; padding-top: 5px; }
 .passo-txt p { color: var(--texto-2); margin-top: 3px; font-size: .96rem; }
 
@@ -859,7 +862,7 @@ const CONFIG = {
   endereco: "",                               // rodapé — deixe vazio para ocultar
   telefone: "",                               // rodapé — deixe vazio para ocultar
   seiPessoal: "Seção de Pessoal do 7º GB",    // unidade que recebe o processo após a chefia
-  versao: "1.17",
+  versao: "1.20",
   atualizadoEm: "outubro de 2026",
   elaboracao: ""                              // ex.: "Seção de Pessoal do 7º GB" (vazio = oculto)
 };
@@ -1037,6 +1040,11 @@ const FORMULARIOS = {
                   "Para vistoria:" marcam o que não vai no pedido inicial
    arvore ....... (opcional) nome de cada documento na árvore do SEI, na ordem de docs
    ome .......... o que a Seção de Pessoal acrescenta ao processo
+   aposEnvio .... (opcional) etapas da Seção de Pessoal, do Comando ou de outros órgãos
+                  depois do envio: aparecem em "Depois do envio", sem número, só para acompanhar
+   sei .......... (opcional) tipos próprios do assunto no SEI, usados no roteiro "Passo a passo
+                  no SEI": filtro, processos, especificacoes e documentos (pares [quando, nome]),
+                  nivel (nível de acesso) e editar (ações do passo de edição; **texto** = negrito)
    formularios .. modelos .docx para baixar (ids de FORMULARIOS); formulariosSub
                   troca o texto padrão da seção "Formulários para baixar"
    minuta:
@@ -1054,7 +1062,8 @@ const FORMULARIOS = {
                    titulo, modelo, sub, legenda, dados (campos de "Seus dados"),
                    anexosAntes (no SEI, anexos antes do requerimento) e blocos
                    ("tit", "p" com rot opcional, "linhas", "tabela", "fecho",
-                   "local", "assin", "despacho")
+                   "local", "assin", "despacho"); blocos pode ser uma função que
+                   recebe os dados do pedido e devolve a lista
    ========================================================================= */
 const GUIAS = [
 
@@ -1467,9 +1476,11 @@ const GUIAS = [
       P.preencher(),
       P.anexar(true),
       P.enviar(),
-      { t: "Pesquisa social", d: "A indispensabilidade da sua assistência, e a impossibilidade de prestá-la junto com o serviço ou com compensação de horário, são comprovadas por pesquisa social feita por militar designado pelo Comandante da OME (SUNOR nº 003/2011, art. 16, §§ 2º e 3º)." },
       P.acompanhar("O gozo fica condicionado à data da publicação da concessão (SUNOR nº 003/2011, art. 1º)."),
       { t: "Prorrogação, suspensão e término", d: "Para prorrogar, comprove a necessidade e cumpra de novo as exigências do laudo e da pesquisa social (art. 17). Antes do término previsto, você pode pedir a suspensão ou a prorrogação (art. 18). Cessada a causa, a licença é revogada de ofício; quem não se apresenta quando cessa a causa, ou desvirtua a finalidade da licença, responde aos procedimentos disciplinares e criminais cabíveis (arts. 19 e 20)." }
+    ],
+    aposEnvio: [
+      { t: "Pesquisa social", d: "A indispensabilidade da sua assistência, e a impossibilidade de prestá-la junto com o serviço ou com compensação de horário, são comprovadas por pesquisa social feita por militar designado pelo Comandante da OME (SUNOR nº 003/2011, art. 16, §§ 2º e 3º)." }
     ],
     docs: [REQ("31"), "Cópia do RG Militar", "Laudo médico do familiar, com a necessidade de acompanhamento em período integral e a patologia descrita (acesso restrito)", "Comprovante de parentesco (certidão de casamento, de união estável ou de nascimento, ou termo de guarda ou tutela)"],
     atencao: [
@@ -1733,7 +1744,9 @@ const GUIAS = [
       P.opcao("47", "“Indenização por invalidez permanente (Lei nº 15.025/2013)”, com a data e uma descrição objetiva do acidente — sem diagnóstico ou CID no texto."),
       P.preencher(),
       P.anexar(),
-      P.enviar(),
+      P.enviar()
+    ],
+    aposEnvio: [
       { t: "Inspeção na JMS e apuração", d: "Com o seu requerimento, a OME apresenta você à Junta Militar de Saúde, que emite o laudo médico-pericial, e o processo é instruído com o relatório final da sindicância (30 dias, prorrogáveis por igual período), do inquérito policial militar ou do auto de prisão em flagrante, e com outros documentos necessários; depois, segue à DGP por ofício (Decreto nº 40.005/2013, arts. 1º, parágrafo único, e 2º, I; cartilha da DGP, procedimentos 1 e 2)." },
       { t: "Decisão, homologação e pagamento", d: "A DGP confere os documentos, decide e publica a decisão; em 5 dias, o processo vai à Secretaria de Administração, que em 15 dias, prorrogáveis por igual período, homologa ou não a decisão no Diário Oficial ou devolve o processo para diligências (Decreto nº 40.005/2013, art. 2º, II a IV). Homologada, a indenização é paga em até 120 dias da publicação, por ordem bancária em seu favor (Lei nº 15.025/2013, art. 5º; Decreto, arts. 1º e 5º); não homologada, o processo volta à OME para arquivamento (cartilha da DGP, procedimento 5)." }
     ],
@@ -1759,45 +1772,145 @@ const GUIAS = [
     }
   },
 
+  /* SISMEPE: Decreto nº 34.680/2010 (Regulamento Geral do SISMEPE, SUNOR nº 011/2010 da PMPE), arts. 7º, 9º, 10, 13 e 14
+     e Anexos I a III; Portaria do CG nº 012/08-DCP (instruções para inclusão de dependentes), arts. 4º a 18.
+     No SEI, processo e documento próprios do SISMEPE (instruções do SEI enviadas pelo usuário em 19/12/2026). */
   {
     id: "sismepe",
     titulo: "SISMEPE — inclusão ou exclusão de dependentes",
     categoria: "saude",
     icone: "familia",
-    opcao: "25",
-    opcaoAlt: "18",
+    opcao: "Anexo",
+    opcaoRotulo: "Anexos I a III do Regulamento do SISMEPE, no documento próprio do SISMEPE no SEI",
     resumo: "Inclusão ou exclusão de dependentes no Sistema de Saúde dos Militares do Estado de Pernambuco.",
-    tags: ["sismepe", "plano de saude", "dependente", "incluir esposa", "incluir marido", "incluir filho", "excluir dependente", "assistencia medica", "hospital", "odontologico"],
+    tags: ["sismepe", "plano de saude", "dependente", "incluir esposa", "incluir marido", "incluir filho", "excluir dependente", "assistencia medica", "hospital", "odontologico", "25", "18", "cadastro de dependentes"],
     quando: "Depois de casamento, união estável, nascimento, adoção ou guarda — ou para excluir um dependente.",
-    decide: "Diretoria de Gestão de Pessoal, que faz a inclusão ou a exclusão no cadastro",
-    destinatario: DEST.dgp,
-    decideBase: "Decreto nº 34.680/2010 (Regulamento do SISMEPE), arts. 9º e 10",
-    prazo: "",
+    decide: "Comandante do 7º GB, por delegação do Comandante-Geral; a DGP faz a inclusão ou a exclusão no cadastro",
+    destinatario: DEST.cmt,
+    destinatarioRotulo: "Requerimento do Anexo I (inclusão) ou do Anexo III (exclusão), ao Comandante do 7º GB",
+    decideBase: "Portaria do CG nº 012/08-DCP, art. 4º (delegação aos Comandantes); Decreto nº 34.680/2010, art. 9º, § 1º, e Anexos I e III (requerimento ao Comandante), e art. 10 (cadastro)",
+    prazo: "Exclusão: pelo menos 30 dias antes (Decreto nº 34.680/2010, art. 9º, § 3º). Recém-nascido: até 30 dias do nascimento, para ficar sem carência (art. 13, § 2º).",
     passos: [
-      { t: "Separe os documentos do dependente", d: "Certidão de casamento, de união estável ou de nascimento; termo de tutela, guarda ou curatela, se for o caso; comprovante de residência." },
-      { t: "Preencha os formulários do SISMEPE", d: "Cadastro de Dependentes e Formulário para Assistência Médica." },
-      P.abrir(),
-      { t: "Marque X na opção 25 ou 18", d: "Inclusão: “25(X) Inclusão de dependente no SISMEPE”. Exclusão: “18(X) Exclusão de dependente do SISMEPE”. Em Especificar, informe o nome e o vínculo de cada dependente." },
-      P.preencher(),
-      P.anexar(),
+      { t: "Confira se a pessoa pode ser sua dependente", d: "Podem ser dependentes no SISMEPE: o cônjuge ou companheiro(a); os filhos solteiros menores de 18 anos; os filhos solteiros estudantes universitários, até completar 25 anos, que não exerçam atividade remunerada e vivam exclusivamente às suas expensas; o filho inválido ou interdito; o enteado ou tutelado sem meios suficientes para o próprio sustento; e os pais sem rendimentos próprios que vivam exclusivamente às suas expensas (Decreto nº 34.680/2010, art. 7º)." },
+      { t: "Separe os documentos", d: "Na inclusão, os documentos variam conforme o tipo de dependente: veja o quadro abaixo (Portaria do CG nº 012/08, arts. 8º a 17). Na exclusão, separe a carteira saúde do dependente (arts. 6º e 18). Digitalize cada documento em PDF, um arquivo para cada." },
+      { t: "Monte o requerimento", d: "Faça um requerimento para cada dependente (Portaria do CG nº 012/08, art. 5º, § 1º). O gerador abaixo monta o texto do Anexo I (inclusão), com a autorização de desconto do Anexo II, ou do Anexo III (exclusão) do Regulamento do SISMEPE." },
+      { t: "Abra o processo do SISMEPE", d: "No SEI, inicie o processo do tipo “SISMEPE: Cadastro de Dependentes” (inclusão) ou “SISMEPE: Exclusão de Dependentes” (exclusão). Em Especificação, escreva “INCLUSÃO DE DEPENDENTE NO SISMEPE” ou “EXCLUSÃO DE DEPENDENTE DO SISMEPE”." },
+      { t: "Inclua o documento do SISMEPE", d: "Inclua o documento “PMPE - Cadastro de Dependentes no SISMEPE” (inclusão) ou “PMPE - Exclusão de Dependentes no SISMEPE” (exclusão), com Texto Inicial “Nenhum”. Na inclusão, use nível de acesso Restrito (hipótese legal: informação pessoal): o documento traz a declaração de saúde do dependente." },
+      { t: "Preencha o documento", d: "Leia as instruções que vêm no documento e depois apague esse bloco. Cole o texto do gerador no lugar do requerimento e, na inclusão, também no lugar da autorização de desconto. Na inclusão, preencha ainda a declaração de saúde e o formulário para confecção da carteira saúde, deixando em branco os campos a cargo da Seção de Pessoal (BI de concessão e número do SAME)." },
+      { t: "Anexe os documentos", d: "Inclua cada documento como “Externo”, um arquivo por vez, com o nome do documento na árvore (ex.: Certidão de Nascimento). Em Formato, indique a origem do documento: original, cópia autenticada ou cópia simples. Documento com dado de saúde, como a ata de saúde do filho inválido, vai com acesso Restrito." },
       P.enviar(),
       P.acompanhar()
     ],
-    docs: [REQ("25 (inclusão) ou 18 (exclusão)"), "Cópia do RG Militar", "Cadastro de Dependentes no SISMEPE", "Formulário para Assistência Médica", "Certidão de casamento, união estável ou nascimento do(s) dependente(s)", "Termo de tutela, guarda ou curatela (se for o caso)", "Comprovante de residência"],
-    atencao: ["Para a carteira de saúde do SISMEPE, a opção do modelo é a 15.", "Documentos com dados de saúde de dependentes devem ir com acesso restrito."],
-    base: ["Lei estadual nº 6.783/1974 (Estatuto), art. 74-R", "Decreto estadual nº 34.680/2010 (Regulamento Geral do SISMEPE), arts. 9º e 10"],
-    relacionados: ["nupcias", "maternidade", "paternidade", "dependentes-sadrh"],
-    minuta: {
-      campos: [
-        { id: "operacao", rotulo: "Operação", tipo: "lista", opcoes: ["Inclusão", "Exclusão"] },
-        { id: "dependentes", rotulo: "Dependente(s): nome e vínculo", tipo: "area", ex: "Maria da Silva (cônjuge); João da Silva (filho)" }
+    aposEnvio: [
+      { t: "Na OME: conferência, decisão e publicação", d: "A Seção de Pessoal verifica se o requerimento está devidamente instruído (Portaria do CG nº 012/08, art. 5º). O Comandante decide, por delegação do Comandante-Geral, e publica a decisão em boletim (arts. 4º e 5º, § 3º). Nos casos previstos, a OME faz a apuração sumária e o Comandante emite a certidão (arts. 9º, 11, 14, 16 e 17)." },
+      { t: "Na DGP: cadastro, carteira saúde e desconto", d: "Deferida a inclusão, o Comandante envia à DGP o formulário do Anexo I da Portaria, em 2 vias, e a cópia da publicação; o Gabinete de Identificação confecciona a carteira saúde em até 15 dias úteis e a envia à OME por ofício, e a cópia da publicação vai à Pagadoria de Pessoal para o desconto em folha (Portaria do CG nº 012/08, art. 5º, §§ 4º, 5º e 7º). Na exclusão, o Comandante envia à DGP a cópia da publicação e a carteira saúde (art. 6º)." }
+    ],
+    docs: [
+      "Requerimento no documento próprio do SISMEPE, no SEI: Anexo I do Regulamento na inclusão, com a autorização de desconto (Anexo II), a declaração de saúde e o formulário da carteira saúde; Anexo III na exclusão",
+      "No caso de inclusão: duas fotos 3x4 recentes do dependente (dispensadas para filho, enteado ou tutelado com até dois anos incompletos de idade)",
+      "No caso de inclusão: cópia autêntica da certidão de casamento ou de nascimento, conforme o quadro",
+      "No caso de inclusão: cópia autêntica da carteira de identidade do dependente, conforme o quadro",
+      "No caso de inclusão: demais documentos do tipo de dependente, conforme o quadro",
+      "No caso de exclusão: carteira saúde do dependente (Portaria do CG nº 012/08, arts. 6º e 18)"
+    ],
+    arvore: [null, "Fotos 3x4 do dependente", "Certidão de casamento ou nascimento", "Identidade do dependente", "Demais documentos do dependente", "Carteira saúde do dependente"],
+    quadros: [{
+      titulo: "Documentos por tipo de dependente (inclusão)",
+      cab: ["Dependente", "Documentos (Portaria do CG nº 012/08)"],
+      linhas: [
+        ["Cônjuge (art. 8º)", "Duas fotos 3x4 recentes; cópia autêntica da carteira de identidade; cópia autêntica da certidão de casamento; formulário do Anexo I devidamente preenchido."],
+        ["Companheiro(a) (art. 9º)", "Duas fotos 3x4 recentes; cópia autêntica da certidão de casamento ou nascimento do dependente; cópia autêntica da carteira de identidade; declaração subscrita pelo titular e dependente atestando o não exercício de atividade remunerada pelo dependente, a inexistência de qualquer benefício pecuniário em favor do dependente, seja de cunho previdenciário ou a título alimentício (pensão), e que o dependente vive exclusivamente às expensas do militar, anexando certidão da FUNAPE, INSS e cópia da CTPS do dependente; certidão do Comandante, fornecida após a realização de apuração sumária, que ateste o não exercício de atividade remunerada; comprovação, mediante justificação judicial, subscrita por magistrado com jurisdição no local do domicílio do militar, de que a(o) companheira(o) vive há cinco anos, no mínimo, em união estável, sob o mesmo teto, com exclusiva dependência econômica do militar; formulário do Anexo I devidamente preenchido."],
+        ["Filho(a) de qualquer condição, solteiro(a), menor de 18 anos (art. 10)", "Duas fotos 3x4 recentes, dispensadas para filhos de até dois anos incompletos de idade; cópia autêntica da carteira de identidade (se for o caso); cópia autêntica da certidão de nascimento; formulário do Anexo I devidamente preenchido."],
+        ["Filho(a) estudante universitário(a), até completar 25 anos, que comprovadamente não exerça atividade remunerada, inclusive estágio (art. 11)", "Duas fotos 3x4 recentes; cópia autêntica da carteira de identidade; cópia autêntica da certidão de nascimento; certidão semestral de matrícula em instituição de ensino superior; certidão negativa de benefícios do INSS; certidão negativa de benefícios do FUNAPE; declaração subscrita pelo titular e pelo dependente acerca do não exercício de atividade remunerada por este último; certidão do Comandante de que o dependente não exerce atividade remunerada, tomando por base investigação sumária procedida por Oficial da OME; formulário do Anexo I devidamente preenchido. A concessão vale pelo semestre da declaração da instituição de ensino e deve ser renovada a cada semestre, com requerimento instruído da mesma forma."],
+        ["Filho(a) inválido(a) ou interdito(a) (art. 12)", "Duas fotos 3x4 recentes; cópia autêntica da certidão de nascimento; cópia autêntica da ata de saúde expedida pela Junta Médica de Saúde da PMPE ou cópia autêntica da sentença judicial que decretou a interdição, com a certidão de trânsito em julgado; formulário do Anexo I devidamente preenchido. A carteira saúde tem prazo de validade indeterminado, só se expirando pela perda do vínculo entre o titular e a Corporação ou pela cessação da interdição ou invalidez."],
+        ["Enteado(a) solteiro(a), menor de 18 anos (art. 13)", "Duas fotos 3x4 recentes, salvo se tiver até dois anos incompletos de idade; cópia autêntica da carteira de identidade (se for o caso); cópia autêntica da certidão de nascimento; cópia autêntica da certidão de casamento ou do termo de união estável entre o titular e o pai ou a mãe do enteado; formulário do Anexo I devidamente preenchido."],
+        ["Enteado(a) estudante universitário(a), até completar 25 anos, que comprovadamente não exerça atividade remunerada (art. 14)", "Duas fotos 3x4 recentes; cópia autêntica da carteira de identidade; cópia autêntica da certidão de nascimento; cópia autêntica da certidão de casamento ou do termo de união estável entre o titular e o pai ou a mãe do enteado; certidão semestral de matrícula em instituição de ensino superior; certidão negativa de benefícios do INSS; certidão negativa de benefícios do FUNAPE; declaração subscrita pelo titular e pelo enteado acerca do não exercício de atividade remunerada por este último; certidão do Comandante de que o dependente não exerce atividade remunerada, tomando por base investigação sumária procedida por Oficial da OME; formulário do Anexo I devidamente preenchido. A concessão vale pelo semestre da declaração da instituição de ensino e deve ser renovada a cada semestre."],
+        ["Tutelado(a) solteiro(a), menor de 18 anos (art. 15)", "Duas fotos 3x4 recentes, salvo se tiver até dois anos incompletos de idade; cópia autêntica da carteira de identidade; cópia autêntica da certidão de nascimento; cópia autêntica da sentença judicial que deu origem à tutela ou certidão do respectivo juízo; formulário do Anexo I devidamente preenchido."],
+        ["Tutelado(a) estudante universitário(a), até completar 25 anos, que comprovadamente não exerça atividade remunerada (art. 16)", "Duas fotos 3x4 recentes; cópia autêntica da certidão de nascimento; cópia autêntica da carteira de identidade; cópia autêntica da sentença judicial que deu origem à tutela ou certidão do respectivo juízo; certidão semestral de matrícula em instituição de ensino superior; certidão negativa de benefícios do INSS; certidão negativa de benefícios do FUNAPE; declaração subscrita pelo titular e pelo tutelado acerca do não exercício de atividade remunerada por este último; certidão do Comandante de que o dependente não exerce atividade remunerada, tomando por base investigação sumária procedida por Oficial da OME; formulário do Anexo I devidamente preenchido. A concessão vale pelo semestre da declaração da instituição de ensino e deve ser renovada a cada semestre."],
+        ["Pai ou mãe sem rendimentos próprios, que viva exclusivamente às expensas do militar (art. 17)", "Duas fotos 3x4 recentes; cópia autêntica da certidão de casamento ou nascimento do titular; cópia autêntica da carteira de identidade do dependente; declaração subscrita pelo titular e dependente atestando o não exercício de atividade remunerada pelo dependente, a inexistência de qualquer benefício pecuniário em favor do dependente, seja de cunho previdenciário ou a título alimentício (pensão), que o dependente vive exclusivamente às expensas do militar (anexando certidão da FUNAPE, INSS e cópia da CTPS do dependente) e que o dependente é solteiro, divorciado ou, caso seja casado ou mantenha união estável, que o cônjuge ou companheiro(a) não exerce atividade remunerada (anexando certidão da FUNAPE, INSS e cópias da CTPS do cônjuge ou companheiro); certidão do Comandante, fornecida após a realização de apuração sumária, que ateste o não exercício de atividade remunerada pelo pai e/ou mãe do titular, o sustento do pai e/ou da mãe exclusivamente às expensas do titular e a situação conjugal do dependente; formulário do Anexo I devidamente preenchido."]
       ],
-      especificar: "{operacao} de dependente(s) no Sistema de Saúde dos Militares do Estado de Pernambuco (SISMEPE): {dependentes}",
-      amparo: "no art. 74-R da Lei estadual nº 6.783/1974 e nos arts. 9º e 10 do Decreto estadual nº 34.680/2010",
-      marcar: function (v) { return v.operacao === "Exclusão" ? ["18"] : ["25"]; }
+      nota: "As declarações e certidões do processo seguem os modelos padronizados pela Portaria (Anexos III e IV; art. 20, § 2º). Peça os modelos e o formulário do Anexo I à Seção de Pessoal."
+    }],
+    atencao: [
+      "Recém-nascido incluído em até 30 dias do nascimento fica dispensado da carência. Fora disso, a carência é de 24 horas para urgência e emergência, 300 dias para parto a termo e 180 dias para os demais casos (Decreto nº 34.680/2010, art. 13).",
+      "Exclusão: peça com pelo menos 30 dias de antecedência, para suspender o desconto da contribuição (Decreto nº 34.680/2010, art. 9º, § 3º). Se o dependente deixar de cumprir algum requisito, peça o cancelamento de imediato e entregue a carteira saúde (Portaria do CG nº 012/08, art. 18).",
+      "Mudou algum dado do dependente? Comunique por escrito em até 30 dias, sob pena de exclusão do SISMEPE (Decreto nº 34.680/2010, art. 9º, § 2º).",
+      "Para a carteira de saúde do SISMEPE, a opção do modelo é a 15.",
+      "Documentos com dados de saúde de dependentes devem ir com acesso restrito."
+    ],
+    base: [
+      "Lei estadual nº 13.264/2007 (institui o SISMEPE), art. 11 (inclusão) e art. 13, § 2º (exclusão), citados nos modelos dos Anexos I e III do Regulamento",
+      "Decreto estadual nº 34.680/2010 (Regulamento Geral do SISMEPE, publicado no SUNOR nº 011/2010 da PMPE), arts. 7º, 9º, 10, 13 e 14, e Anexos I a III",
+      "Portaria do Comando Geral nº 012/08-DCP, de 22FEV08 (instruções para inclusão de dependentes no SISMEPE), arts. 4º a 18"
+    ],
+    relacionados: ["nupcias", "maternidade", "paternidade", "dependentes-sadrh"],
+    sei: {
+      filtro: "sismepe",
+      processos: [["inclusão", "SISMEPE: Cadastro de Dependentes"], ["exclusão", "SISMEPE: Exclusão de Dependentes"]],
+      especificacoes: [["inclusão", "INCLUSÃO DE DEPENDENTE NO SISMEPE"], ["exclusão", "EXCLUSÃO DE DEPENDENTE DO SISMEPE"]],
+      documentos: [["inclusão", "PMPE - Cadastro de Dependentes no SISMEPE"], ["exclusão", "PMPE - Exclusão de Dependentes no SISMEPE"]],
+      nivel: "na inclusão, marque **Restrito** e, em Hipótese Legal, escolha **Informação Pessoal**: o documento traz a declaração de saúde do dependente.",
+      editar: [
+        "Leia as instruções que vêm no documento e depois apague esse bloco.",
+        "Cole o texto copiado na Central (**Copiar tudo**) no lugar do requerimento e, na inclusão, também no lugar da autorização de desconto.",
+        "Na inclusão, preencha no próprio documento a declaração de saúde e o formulário para confecção da carteira saúde. Deixe em branco os campos a cargo da Seção de Pessoal (BI de concessão e número do SAME).",
+        "Clique em **Salvar**."
+      ]
+    },
+    minuta: {
+      proprio: {
+        titulo: "Requerimento (Anexo I ou III do Regulamento do SISMEPE)",
+        modelo: "Regulamento do SISMEPE, Anexos I a III",
+        sub: "Preencha os campos: o texto sai no modelo do Regulamento do SISMEPE — Anexo I, com a autorização de desconto do Anexo II, na inclusão; Anexo III, na exclusão —, pronto para colar no documento do SISMEPE no SEI.",
+        legenda: "Dados do pedido",
+        dados: ["nome", "matricula", "rg", "ome"],
+        trechoSei: "Ilmº Sr. COMANDANTE DO " + CONFIG.unidadeNome.toUpperCase() + ". OBJETO: INSCRIÇÃO DE BENEFICIÁRIO DEPENDENTE OU ESPECIAL NO SISMEPE",
+        /* Anexo I (inclusão) com o Anexo II (autorização de desconto), ou Anexo III (exclusão) */
+        blocos: function (v) {
+          const dest = { tipo: "p", txt: "Ilmº Sr. COMANDANTE DO " + CONFIG.unidadeNome.toUpperCase() };
+          const dep = "{depNome}, data de nascimento {depNasc}, vínculo com o titular: {depVinculo}";
+          const reg = "do Regulamento Geral do Sistema de Saúde dos Militares do Estado de Pernambuco (Decreto Estadual nº 34.680, de 12 de março de 2010)";
+          if (v.operacao === "Exclusão") {
+            return [
+              dest,
+              { tipo: "p", rot: "OBJETO:", txt: "EXCLUSÃO DE BENEFICIÁRIO DEPENDENTE OU ESPECIAL DO SISMEPE" },
+              { tipo: "p", txt: "1. {nome}, Mat. nº {matricula}, RG nº {rg}, Quadro {quadro}, servindo atualmente no(a) {ome}, requer a V. Sª., que se digne em EXCLUIR COMO BENEFICIÁRIO DEPENDENTE OU ESPECIAL DO SISMEPE, " + dep + " e, por conseqüência, seja cessado o desconto da contribuição mensal nos vencimentos deste postulante." },
+              { tipo: "p", txt: "2. Sua pretensão encontra amparo legal naquilo que dispõe o artigo 13, §2º da Lei nº 13.264, de 29 de junho de 2007, combinado com o art. 10 " + reg + "." },
+              { tipo: "p", txt: "3. É a {vez} vez que requer." },
+              { tipo: "local" },
+              { tipo: "assin", txt: "{nome}", sub: "Requerente" }
+            ];
+          }
+          return [
+            dest,
+            { tipo: "p", rot: "OBJETO:", txt: "INSCRIÇÃO DE BENEFICIÁRIO DEPENDENTE OU ESPECIAL NO SISMEPE" },
+            { tipo: "p", txt: "1. {nome}, Mat. nº {matricula}, RG nº {rg}, Quadro/Qualificação {quadro}, servindo atualmente no(a) {ome}, requer a V. Sª., que se digne em INSCREVER COMO BENEFICIÁRIO DEPENDENTE OU ESPECIAL NO SISMEPE, " + dep + ", sendo instruído o presente pleito com os documentos obrigatórios apensos." },
+            { tipo: "p", txt: "2. Sua pretensão encontra amparo legal no disposto no art. 11 da Lei nº 13.264, de 29 de junho de 2007, combinado com o art. 10 " + reg + "." },
+            { tipo: "p", txt: "3. É a {vez} vez que requer." },
+            { tipo: "local" },
+            { tipo: "assin", txt: "{nome}", sub: "Requerente" },
+            { tipo: "linhas", txt: ["SECRETARIA DE DEFESA SOCIAL", "CBMPE", "{ome}"] },
+            { tipo: "sub", txt: "A U T O R I Z A Ç Ã O" },
+            { tipo: "p", txt: "{nome}, Mat. nº {matricula}, RG nº {rg}, Quadro {quadro}, servindo atualmente no(a) {ome}, AUTORIZO O DESCONTO MENSAL EM FOLHA DE PAGAMENTO PARA EFEITO DE CONTRIBUIÇÃO AO SISMEPE, em favor do BENEFICIÁRIO(S) DEPENDENTE(S) OU ESPECIAL(IS) " + dep + ", NO PERCENTUAL de {percentual}%, até ulterior deliberação, nos termos da Lei nº 13.264, de 29 de junho de 2007, combinado com o artigo 10, inciso II, " + reg + "." },
+            { tipo: "local" },
+            { tipo: "assin", txt: "{nome}", sub: "Beneficiário Titular" }
+          ];
+        }
+      },
+      campos: [
+        { id: "operacao", rotulo: "Pedido", tipo: "lista", opcoes: ["Inclusão", "Exclusão"] },
+        { id: "quadro", rotulo: "Quadro/Qualificação", tipo: "texto", ex: "Ex.: QBMG/1" },
+        { id: "depNome", rotulo: "Dependente: nome completo", tipo: "texto" },
+        { id: "depNasc", rotulo: "Dependente: data de nascimento", tipo: "data" },
+        { id: "depVinculo", rotulo: "Vínculo do dependente com você", tipo: "lista", opcoes: [["Cônjuge", "cônjuge"], ["Companheiro(a)", "companheiro(a)"], ["Filho(a)", "filho(a)"], ["Enteado(a)", "enteado(a)"], ["Tutelado(a)", "tutelado(a)"], ["Pai", "pai"], ["Mãe", "mãe"]] },
+        { id: "percentual", rotulo: "Só na inclusão: percentual do desconto (de 1 a 4%)", tipo: "numero", min: 1, max: 4 }
+      ],
+      avisos: function (v) {
+        if (v.operacao === "Exclusão") return [{ tipo: "info", txt: "Exclusão: peça com pelo menos 30 dias de antecedência e entregue a carteira saúde do dependente (Decreto nº 34.680/2010, art. 9º, § 3º; Portaria do CG nº 012/08, arts. 6º e 18)." }];
+        return [{ tipo: "info", txt: "Contribuição ao SISMEPE: 1% da remuneração, mais 1% por dependente incluído, até o máximo de 4% (Decreto nº 34.680/2010, art. 14, II)." }];
+      }
     }
   },
-
   {
     id: "dependentes-sadrh",
     titulo: "Atualização de dependentes no SAD/RH",
@@ -1836,7 +1949,8 @@ const GUIAS = [
 
   /* Inclusão de dependente para dedução do IR: opção 26 do modelo de requerimento do SEI.
      Quadro "Podem ser dependentes" e documentos por caso: textos enviados pelo usuário em 30/10/2026 (v1.17).
-     A norma do CBMPE sobre o pedido (competência e amparo legal) não foi localizada. */
+     Amparo e dispositivos do quadro: Lei federal nº 9.250/1995, arts. 4º, III, e 35 (enviada pelo usuário em 19/12/2026).
+     A norma do CBMPE sobre a competência não foi localizada. */
   {
     id: "dependente-ir",
     titulo: "Inclusão de dependente para dedução do imposto de renda (IR)",
@@ -1871,33 +1985,37 @@ const GUIAS = [
     quadros: [
       {
         titulo: "Podem ser dependentes",
-        cab: ["Nº", "Dependente"],
+        cab: ["Nº", "Dependente", "Lei nº 9.250/1995"],
         linhas: [
-          ["1", "Cônjuge, companheiro/a com quem o/a contribuinte tenha filho/a ou viva há mais de 5 anos, abrangendo também o/a companheiro/a de união homoafetiva"],
-          ["2", "Filho/a ou enteado/a, até 21 anos de idade; ou, em qualquer idade, quando incapacitado física ou mentalmente para o trabalho"],
-          ["3", "Filho/a ou enteado/a, se ainda estiver cursando estabelecimento de ensino superior ou escola técnica de segundo grau, até 24 anos de idade"],
-          ["4", "Filho/a ou enteado/a com deficiência, de qualquer idade, e capacitado/a para o trabalho, quando a sua remuneração não exceder a soma das deduções da base de cálculo"],
-          ["5", "Irmão/ã, neto/a ou bisneto/a, sem arrimo dos pais, de quem o/a contribuinte detenha a guarda judicial, com idade até 21 anos, ou em qualquer idade, quando incapacitado/a física ou mentalmente para o trabalho"],
-          ["6", "Irmão/ã, neto/a ou bisneto/a, sem arrimo dos pais, de quem o/a contribuinte detenha a guarda judicial, com idade até 24 anos, se ainda estiver cursando estabelecimento de ensino superior ou escola técnica de segundo grau, desde que o/a contribuinte tenha detido sua guarda judicial até os 21 anos"],
-          ["7", "Irmão/ã, neto/a ou bisneto/a com deficiência, sem arrimo dos pais, em qualquer idade, e capacitado/a para o trabalho, do/a qual o/a contribuinte detém a guarda judicial, quando a sua remuneração não exceder a soma das deduções da base de cálculo"],
-          ["8", "Pais, avós e bisavós que, no ano-calendário, tenham recebido rendimentos, tributáveis ou não, dentro do limite de isenção estabelecido pela Receita Federal"],
-          ["9", "Menor pobre até 21 anos que o contribuinte crie e eduque e de quem detenha a guarda judicial"],
-          ["10", "Pessoa absolutamente incapaz, da qual o/a contribuinte seja tutor/a ou curador/a"]
+          ["1", "Cônjuge, companheiro/a com quem o/a contribuinte tenha filho/a ou viva há mais de 5 anos, abrangendo também o/a companheiro/a de união homoafetiva", "Art. 35, I e II"],
+          ["2", "Filho/a ou enteado/a, até 21 anos de idade; ou, em qualquer idade, quando incapacitado física ou mentalmente para o trabalho", "Art. 35, III"],
+          ["3", "Filho/a ou enteado/a, se ainda estiver cursando estabelecimento de ensino superior ou escola técnica de segundo grau, até 24 anos de idade", "Art. 35, III, e § 1º"],
+          ["4", "Filho/a ou enteado/a com deficiência, de qualquer idade, e capacitado/a para o trabalho, quando a sua remuneração não exceder a soma das deduções da base de cálculo", "Art. 35, III (vide ADI 5583)"],
+          ["5", "Irmão/ã, neto/a ou bisneto/a, sem arrimo dos pais, de quem o/a contribuinte detenha a guarda judicial, com idade até 21 anos, ou em qualquer idade, quando incapacitado/a física ou mentalmente para o trabalho", "Art. 35, V"],
+          ["6", "Irmão/ã, neto/a ou bisneto/a, sem arrimo dos pais, de quem o/a contribuinte detenha a guarda judicial, com idade até 24 anos, se ainda estiver cursando estabelecimento de ensino superior ou escola técnica de segundo grau, desde que o/a contribuinte tenha detido sua guarda judicial até os 21 anos", "Art. 35, V, e § 1º"],
+          ["7", "Irmão/ã, neto/a ou bisneto/a com deficiência, sem arrimo dos pais, em qualquer idade, e capacitado/a para o trabalho, do/a qual o/a contribuinte detém a guarda judicial, quando a sua remuneração não exceder a soma das deduções da base de cálculo", "Art. 35, V (vide ADI 5583)"],
+          ["8", "Pais, avós e bisavós que, no ano-calendário, tenham recebido rendimentos, tributáveis ou não, dentro do limite de isenção estabelecido pela Receita Federal", "Art. 35, VI"],
+          ["9", "Menor pobre até 21 anos que o contribuinte crie e eduque e de quem detenha a guarda judicial", "Art. 35, IV"],
+          ["10", "Pessoa absolutamente incapaz, da qual o/a contribuinte seja tutor/a ou curador/a", "Art. 35, VII"]
         ]
       }
     ],
     atencao: [
-      "A lista de documentos traz os casos de cônjuge, companheiro/a e filho/a ou enteado/a (menor de idade, inválido/a ou estudante de nível superior até 24 anos). Para os demais dependentes do quadro e para o amparo legal do item 3, confirme com a Seção de Pessoal: a norma do CBMPE sobre este pedido não foi localizada.",
-      "Para incluir o mesmo dependente também no SISMEPE (opção 25) ou no SAD/RH (opção 46), veja os guias desses assuntos: o modelo permite marcar mais de uma opção."
+      "A lista de documentos traz os casos de cônjuge, companheiro/a e filho/a ou enteado/a (menor de idade, inválido/a ou estudante de nível superior até 24 anos). Para os demais dependentes do quadro, confirme os documentos com a Seção de Pessoal: a norma do CBMPE sobre este pedido não foi localizada.",
+      "Para incluir o mesmo dependente também no SISMEPE (opção 25) ou no SAD/RH (opção 46), veja os guias desses assuntos: o modelo permite marcar mais de uma opção.",
+      "O mesmo dependente não pode ser deduzido por mais de um contribuinte ao mesmo tempo (Lei nº 9.250/1995, art. 35, § 4º).",
+      "Os dependentes comuns do casal podem ser considerados por qualquer um dos cônjuges (Lei nº 9.250/1995, art. 35, § 2º).",
+      "Filhos de pais separados: podem ser considerados dependentes os que ficarem sob a sua guarda, em cumprimento de decisão judicial ou acordo homologado judicialmente (Lei nº 9.250/1995, art. 35, § 3º).",
+      "A dedução mensal é de R$ 189,59 por dependente, desde abril de 2015 (Lei nº 9.250/1995, art. 4º, III, i)."
     ],
-    base: ["Modelo de requerimento do SEI (CBMPE), opção 26 — Inclusão de dependente p/ dedução do IR"],
+    base: ["Modelo de requerimento do SEI (CBMPE), opção 26 — Inclusão de dependente p/ dedução do IR", "Lei federal nº 9.250/1995 (imposto de renda das pessoas físicas), art. 4º, III (dedução mensal por dependente), e art. 35 (quem pode ser dependente)"],
     relacionados: ["dependentes-sadrh", "sismepe"],
     minuta: {
       campos: [
         { id: "dependentes", rotulo: "Dependente(s): nome e vínculo", tipo: "area", ex: "Maria da Silva (cônjuge); João da Silva (filho)" }
       ],
       especificar: "Inclusão de dependente(s) para dedução do imposto de renda: {dependentes}",
-      amparo: "[dispositivo legal informado pela Seção de Pessoal]"
+      amparo: "no art. 4º, inciso III, e no art. 35 da Lei federal nº 9.250/1995"
     }
   },
 
@@ -1971,10 +2089,12 @@ const GUIAS = [
       { t: "Monte o requerimento do Anexo C", d: "É dirigido ao Diretor da DGP, no modelo do Anexo C da Portaria CG nº 299/2025 (no SEI, doc. nº 62078362): pede a promoção requerida e a consequente transferência para a reserva remunerada, com o quadro dos documentos anexos. O gerador abaixo monta o texto." },
       { t: "Monte o processo no SEI", d: "Inicie o processo e inclua primeiro as certidões, como documentos externos, em PDF autenticado no SEI — fotografia de documento não é aceita (arts. 19 e 20). Depois, inclua o requerimento, cole o texto e preencha a coluna “Nº doc. SEI” com o número de cada documento na árvore." },
       P.enviar(),
+      { t: "Depois da promoção: novo RG e documentos da FUNAPE", d: "Peça à DGP a nova carteira de identidade militar e envie à OME, com os dados do novo RG: Termo de Transferência para Inatividade (Anexo D) e declaração de endereço à FUNAPE, com o CEP dos Correios (Anexo E), ambos em PDF assinados a próprio punho; declaração de dependentes previdenciários (Anexo F), assinada digitalmente; e cópia do novo RG (art. 16). Os modelos em Word estão abaixo, em Formulários para baixar (no SEI, são os docs. nº 62489197, 62489288 e 62490737)." },
+      { t: "Adido até o desligamento", d: "Promovido, você passa a excedente, adido à OME (praças e oficiais subalternos e intermediários) ou à DGP (oficiais superiores), e segue trabalhando até o desligamento do serviço ativo, depois de 2 meses consecutivos recebendo a remuneração do novo posto ou graduação (arts. 7º e 12, II, c). A DGP publica a portaria de desligamento (art. 12, II, g)." }
+    ],
+    aposEnvio: [
       { t: "Na OME: conferência e ofício à DGP", d: "A Seção de Pessoal confere os documentos, junta a publicação do abono de permanência (se você recebe), verifica as férias a gozar e providencia o gozo até o desligamento, publica o requerimento em BGE e remete o processo à DGP por ofício, em 2 dias úteis contados do protocolo (art. 11, I). Faltando documento ou havendo erro, o processo volta para ajuste e esse prazo fica interrompido (art. 11, parágrafo único)." },
       { t: "DGP e Comissão de Promoção", d: "A DGP junta a Certidão de Tempo de Serviço e envia o processo à Comissão de Promoção em 2 dias úteis (art. 12, I). A Comissão julga em até 10 dias úteis da entrada; deferida, a promoção retroage à data do protocolo na OME ou, conforme a situação, à data em que você implementou os requisitos (art. 13, II). Oficial: Ato de Promoção homologado pelo Governador e publicado no DOE. Praça: Portaria de Promoção homologada pelo Comandante-Geral e publicada em BGE (art. 13, III)." },
-      { t: "Depois da promoção: novo RG e documentos da FUNAPE", d: "Peça à DGP a nova carteira de identidade militar e envie à OME, com os dados do novo RG: Termo de Transferência para Inatividade (Anexo D) e declaração de endereço à FUNAPE, com o CEP dos Correios (Anexo E), ambos em PDF assinados a próprio punho; declaração de dependentes previdenciários (Anexo F), assinada digitalmente; e cópia do novo RG (art. 16). Os modelos em Word estão abaixo, em Formulários para baixar (no SEI, são os docs. nº 62489197, 62489288 e 62490737)." },
-      { t: "Adido até o desligamento", d: "Promovido, você passa a excedente, adido à OME (praças e oficiais subalternos e intermediários) ou à DGP (oficiais superiores), e segue trabalhando até o desligamento do serviço ativo, depois de 2 meses consecutivos recebendo a remuneração do novo posto ou graduação (arts. 7º e 12, II, c). A DGP publica a portaria de desligamento (art. 12, II, g)." },
       { t: "Transferência para a reserva", d: "A DIP monta o processo no SIGP e o envia à FUNAPE, que publica a portaria de transferência para a reserva remunerada, com efeitos desde a data do desligamento (arts. 7º, § 3º, e 15, VII). Publicada a portaria, o CPPA passa você da folha da ativa para a dos inativos (art. 14, II)." }
     ],
     docs: [
@@ -2085,7 +2205,9 @@ const GUIAS = [
       P.opcao("47", "“Implantação da Parcela Complementar de Nível Hierárquico (PCNH)”, com a data em que você cumpriu as condições para a inatividade."),
       P.preencher(),
       P.anexar(),
-      P.enviar(),
+      P.enviar()
+    ],
+    aposEnvio: [
       { t: "Na OME e na DGP", d: "A OME confere e junta os documentos, providencia junto à DGP o gozo das férias, se necessário, e envia o processo à DGP (art. 7º). A DGP confere a certidão de tempo e, deferido o pedido, manda implantar a PCNH, envia o processo à DIP para a transferência à inatividade perante a FUNAPE e prepara a portaria de desligamento depois de dois meses seguidos de recebimento da parcela (art. 8º)." }
     ],
     docs: [
@@ -2196,7 +2318,9 @@ const GUIAS = [
       P.opcao("47", "“Comunicação de posse e acumulação de cargo”, com o cargo, o órgão, a jornada e a data da posse."),
       P.preencher(),
       P.anexar(),
-      P.enviar(),
+      P.enviar()
+    ],
+    aposEnvio: [
       { t: "Processo de acumulação", d: "O Comandante do 7º GB transcreve a posse em BGE, instaura processo administrativo para apurar a compatibilidade de horários e a prevalência da atividade militar e envia o relatório à DGP, que registra a acumulação (art. 3º, § 5º, e art. 4º). Se houver incompatibilidade, a DGP comunica à SAD (CACEF), que apura nos termos do Decreto nº 38.540/2012 (art. 5º)." }
     ],
     docs: [REQ("47"), "Cópia do RG Militar", "Publicação ou comprovante da posse no outro cargo", "Declaração de horários emitida pelo órgão do outro cargo (recomendável)"],
@@ -2245,9 +2369,11 @@ const GUIAS = [
       { t: "Permuta? Veja a ficha do Anexo D", d: "Na permuta, os interessados podem fazer requerimento conjunto, com a anuência dos comandantes nos autos, ou preencher, junto à OME, a ficha de movimentação por permuta do Anexo D, assinada pelos dois titulares das OMEs e autorizada pelo Diretor (art. 12 e Anexo A)." },
       { t: "Monte o processo no SEI", d: "Inicie o processo com o tipo correspondente ao assunto, inclua o requerimento, cole o texto e inclua cada comprovante em PDF. Na dúvida sobre o tipo de processo, consulte a " + CONFIG.seiPessoal + "." },
       P.enviar(),
-      { t: "Na OME e na DGP", d: "O Comandante instrui o processo com o ofício do Anexo C, com as informações funcionais do art. 4º, e o encaminha com opinativo pela cadeia de comando até a DGP; a movimentação por interesse próprio depende da anuência prévia dos comandantes das OMEs envolvidas (arts. 4º, 5º e 11). No motivo de saúde, a DGP envia o processo à Comissão de Movimentações por Motivo de Saúde de Bombeiros Militares (CMMS-BM), que dá parecer em ata (arts. 7º, § 2º, 16 e 17). A decisão é do Comandante-Geral, no Suplemento de Pessoal (art. 8º)." },
       { t: "Sem atendimento imediato: CIM", d: "Se o pedido não puder ser atendido de imediato, os seus dados passam a integrar o Cadastro de Intenção de Movimentação (CIM), da DGP, classificados por antiguidade e tempo de serviço (arts. 3º, § 3º, V, e 10, IV). Você pode pedir a retirada a qualquer tempo, por requerimento ao Diretor de Gestão de Pessoal (art. 3º, § 1º)." },
       { t: "Movimentado: apresente-se", d: "Publicado o Suplemento de Pessoal, apresente-se presencialmente na OME de destino nos prazos do Decreto nº 7.510/1981; se algo impedir a apresentação, informe a DGP (art. 8º). Veja o guia do trânsito." }
+    ],
+    aposEnvio: [
+      { t: "Na OME e na DGP", d: "O Comandante instrui o processo com o ofício do Anexo C, com as informações funcionais do art. 4º, e o encaminha com opinativo pela cadeia de comando até a DGP; a movimentação por interesse próprio depende da anuência prévia dos comandantes das OMEs envolvidas (arts. 4º, 5º e 11). No motivo de saúde, a DGP envia o processo à Comissão de Movimentações por Motivo de Saúde de Bombeiros Militares (CMMS-BM), que dá parecer em ata (arts. 7º, § 2º, 16 e 17). A decisão é do Comandante-Geral, no Suplemento de Pessoal (art. 8º)." }
     ],
     docs: [
       "Requerimento (Anexo B da Portaria CG nº 303/2025), assinado no SEI",
@@ -2392,6 +2518,59 @@ const GUIAS = [
       ],
       especificar: "Averbação, nos assentamentos, do tempo {origem}, no período de {periodo}, conforme certidão {certidao}",
       amparo: "no art. 201, § 9º-A, da Constituição Federal"
+    }
+  },
+
+  /* Averbação de títulos: Ofício nº 226/16-SLR/DGP (Circular), de 09/11/2016, Anexos A (procedimento) e B (modelo de nota).
+     Os passos são do militar; o rito da Seção de Pessoal (SCP) fica em aposEnvio ("Depois do envio"). */
+  {
+    id: "averbacao-titulos",
+    titulo: "Averbação de títulos (cursos)",
+    categoria: "tempo",
+    icone: "livro",
+    opcao: "06",
+    resumo: "Registro, nos seus assentamentos funcionais, do certificado de curso que você concluiu, com publicação em BGE.",
+    tags: ["averbacao de titulos", "averbar titulo", "averbar curso", "titulo", "titulos", "curso", "cursos", "certificado", "diploma", "curso superior", "assentamentos"],
+    quando: "Quando você quer averbar nos seus assentamentos funcionais o certificado de um curso que concluiu.",
+    decide: "Comandante do 7º GB (se o requerente for o titular da OME: Diretor de Gestão de Pessoal)",
+    destinatario: function (v) { return v.requerente === "Titular da OME" ? DEST.dgp : DEST.cmt; },
+    destinatarioRotulo: "Comandante do 7º GB (titular da OME: Diretor de Gestão de Pessoal)",
+    decideBase: "Ofício nº 226/16-SLR/DGP: desde 1º/12/2016, a DGP analisa apenas as averbações de títulos dos titulares de OME; as dos demais militares (oficiais e praças) ficam a cargo dos titulares das unidades, por sua Seção de Controle de Pessoal",
+    prazo: "",
+    passos: [
+      { t: "Separe o certificado de cada curso", d: "Tenha o original ou a cópia autenticada do título que deseja averbar (Ofício nº 226/16-SLR/DGP, Anexo A)." },
+      P.abrir(),
+      P.opcao("06", "cada título: curso, instituição, período e carga horária."),
+      P.preencher(),
+      P.anexar(),
+      P.enviar(),
+      P.acompanhar()
+    ],
+    aposEnvio: [
+      { t: "Na Seção de Pessoal: conferência, nota e publicação", d: "A Seção de Pessoal constata a autenticidade do documento, elabora a nota para o BGE, publica a nota em BGE anexando a imagem escaneada do certificado do título averbado e, no ato da publicação, faz obrigatoriamente a menção em seu favor no SGP (Ofício nº 226/16-SLR/DGP, Anexo A)." }
+    ],
+    docs: [REQ("06"), "Cópia do RG Militar", "Original ou cópia autenticada de cada título que deseja averbar"],
+    arvore: [null, null, "Certificado do curso"],
+    atencao: [
+      "Se você é o titular da OME, o requerimento é dirigido ao Diretor de Gestão de Pessoal (Ofício nº 226/16-SLR/DGP, Anexo A).",
+      "A falta de publicação em BGE e de menção no SGP traz prejuízo à sua vida funcional (Ofício nº 226/16-SLR/DGP): acompanhe até a averbação ser publicada.",
+      "Para averbar tempo de serviço, e não curso, a opção é a 05: veja o guia Averbação de tempo de serviço externo."
+    ],
+    base: [
+      "Ofício nº 226/16-SLR/DGP (Circular), de 09/11/2016 — Averbação de títulos (procedimento), Anexos A e B",
+      "Portaria do Comando Geral nº 010/08-DivPlan/DGP, de 18JAN08 (SUNOR nº 002, de 23JAN2008), inciso II, alínea “d”, citada no modelo de nota do Anexo B"
+    ],
+    relacionados: ["averbacao"],
+    minuta: {
+      campos: [
+        { id: "requerente", rotulo: "Requerente", tipo: "lista", opcoes: ["Oficial ou praça do 7º GB", "Titular da OME"] },
+        { id: "titulos", rotulo: "Título(s): curso, instituição, período e carga horária", tipo: "area", ex: "certificado do curso de Eletricista e Instalador Predial, pelo SENAI, no período de 07/03/1984 a 04/05/1986, totalizando a carga horária de 320 horas" }
+      ],
+      especificar: "Averbação, nos assentamentos funcionais, do(s) título(s): {titulos}",
+      amparo: "na alínea “d” do inciso II da Portaria do Comando Geral nº 010/08-DivPlan/DGP, de 18JAN08, publicada no SUNOR nº 002, de 23JAN2008",
+      avisos: function (v) {
+        return v.requerente === "Titular da OME" ? [{ tipo: "info", txt: "Titular da OME: o requerimento vai ao Diretor de Gestão de Pessoal (Ofício nº 226/16-SLR/DGP, Anexo A)." }] : [];
+      }
     }
   },
 
@@ -2752,9 +2931,11 @@ const GUIAS = [
       { t: "Confira a arma", d: "Só arma de uso permitido (Portaria CG nº 170/2021, art. 4º), registrada no seu acervo e com CRAF válido (Anexo I e art. 6º)." },
       { t: "Monte o requerimento do Anexo I", d: "Requerimento de autorização para utilização de armamento particular em serviço, com os seus dados e as especificações da arma. O gerador abaixo monta o texto." },
       { t: "Inclua no SEI e envie", d: "Inclua o requerimento no SEI, assine e envie pela via hierárquica. Aguarde o deferimento: não leve a arma ao serviço antes." },
-      { t: "Despacho e publicação", d: "O Comandante defere ou indefere no próprio requerimento e manda publicar em BGE reservado; o deferimento vai para os seus assentamentos (art. 5º)." },
       { t: "Receba e plastifique a carteira", d: "A OME expede a carteira do Anexo II, impressa em papel A4 de 75 g/m², no tamanho 9,5 × 6,5 cm. Você assina, recorta, dobra e plastifica (arts. 7º e 8º)." },
       { t: "Porte os três documentos", d: "Em serviço, leve a carteira, o CRAF da arma e a identidade funcional, e apresente-os de imediato em fiscalização (arts. 6º e 11)." }
+    ],
+    aposEnvio: [
+      { t: "Despacho e publicação", d: "O Comandante defere ou indefere no próprio requerimento e manda publicar em BGE reservado; o deferimento vai para os seus assentamentos (art. 5º)." }
     ],
     docs: ["Requerimento de autorização (Anexo I da Portaria CG nº 170/2021), assinado", "Cópia do CRAF da arma (recomendável)", "Cópia da identidade funcional (recomendável)"],
     atencao: [
@@ -2864,9 +3045,11 @@ const GUIAS = [
     passos: [
       { t: "Registre o boletim de ocorrência", d: "Na Polícia Civil, logo após tomar ciência dos fatos (Portaria CG nº 189/2021, art. 33)." },
       { t: "Comunique o Comandante do 7º GB", d: "Na hora, com o número do BO, os dados da arma (marca, modelo, calibre, nº de série e nº SIGMA) e as circunstâncias." },
-      { t: "Apuração na OME", d: "Furto, roubo, extravio ou inutilização da arma são apurados em procedimento administrativo do 7º GB. Cópias do relatório e da solução, com o nº do BO, vão ao Subcomando-Geral e à DLog, para registro no SIGAP e no SFPC/7ª RM (art. 34)." },
       { t: "Perdeu o CRAF junto?", d: "Peça a 2ª via do CRAF. Veja o guia do CRAF." },
       { t: "Arma recuperada?", d: "Comunique também a recuperação à Polícia Civil e ao Comandante do 7º GB (art. 33)." }
+    ],
+    aposEnvio: [
+      { t: "Apuração na OME", d: "Furto, roubo, extravio ou inutilização da arma são apurados em procedimento administrativo do 7º GB. Cópias do relatório e da solução, com o nº do BO, vão ao Subcomando-Geral e à DLog, para registro no SIGAP e no SFPC/7ª RM (art. 34)." }
     ],
     docs: ["Boletim de ocorrência da Polícia Civil", "Dados da arma: marca, modelo, calibre, nº de série e nº SIGMA", "Cópia do CRAF (se ainda tiver)", "Cópia da identidade funcional"],
     atencao: [
@@ -2900,7 +3083,9 @@ const GUIAS = [
       P.opcao("47", "“Medalha do Tempo de Serviço Bombeiro Militar” e a medalha pretendida (bronze, prata, ouro ou platina)."),
       P.preencher(),
       P.anexar(),
-      P.enviar(),
+      P.enviar()
+    ],
+    aposEnvio: [
       { t: "Do 7º GB à DGP", d: "O pedido segue pela cadeia de comando, com ofício do Comandante do 7º GB, à DGP, que analisa os assentamentos e indica os agraciados ao Comandante-Geral (art. 10)." },
       { t: "Proposta e concessão", d: "O Comandante-Geral avalia o merecimento e propõe a concessão, feita por ato do Governador (arts. 5º, V, e 7º). A Ajudância Geral registra os agraciados e expede o diploma (art. 9º)." }
     ],
@@ -3223,7 +3408,8 @@ const SEI_AJUDA = (function () {
   /* requerimento de modelo próprio: título do texto e dados pedidos, a partir do guia */
   const ROTULO_DADO = { nome: "nome", posto: "posto", matricula: "matrícula", rg: "RG", ome: "OME", cpf: "CPF", fone: "telefone", endereco: "endereço" };
   function tituloProprio(pr) {
-    const t = (pr.blocos || []).filter(function (x) { return x.tipo === "tit"; })[0];
+    const lista = typeof pr.blocos === "function" ? pr.blocos({}) : (pr.blocos || []);
+    const t = lista.filter(function (x) { return x.tipo === "tit"; })[0];
     return t ? t.txt : "REQUERIMENTO";
   }
   function telaCentral(destino, pr) {
@@ -3255,15 +3441,17 @@ const SEI_AJUDA = (function () {
       '<div><div class="sei-col-tit">Gerados</div><div class="sei-proc-it">3900000000.000077/2026-42</div></div></div>');
   }
 
-  function telaTipoProcesso(palavra) {
+  function telaTipoProcesso(palavra, nomes) {
     return moldura({ chave: "tipo-processo", menu: true, menuAlvo: "Iniciar Processo" },
       titulo("Iniciar Processo") +
       '<div class="sei-escolha"><span class="sei-escolha-tit">Escolha o Tipo do Processo:</span><span class="sei-mais sei-alvo" data-n="3">+</span></div>' +
       '<div class="sei-linha sei-alvo" data-n="1">' + caixa(palavra) + "</div>" +
       '<div class="sei-opcoes">' +
-        '<span class="sei-opcao apagado">Outro tipo de processo</span>' +
-        '<span class="sei-opcao sei-alvo" data-n="2">Tipo indicado pela Seção de Pessoal</span>' +
-        '<span class="sei-opcao apagado">Outro tipo de processo</span>' +
+        (nomes && nomes.length
+          ? nomes.map(function (n) { return '<span class="sei-opcao sei-alvo" data-n="2">' + esc(n) + "</span>"; }).join("")
+          : '<span class="sei-opcao apagado">Outro tipo de processo</span>' +
+            '<span class="sei-opcao sei-alvo" data-n="2">Tipo indicado pela Seção de Pessoal</span>' +
+            '<span class="sei-opcao apagado">Outro tipo de processo</span>') +
       "</div>");
   }
 
@@ -3271,7 +3459,7 @@ const SEI_AJUDA = (function () {
     return moldura({ chave: "dados-processo", menu: true, menuAlvo: "Iniciar Processo" },
       titulo("Iniciar Processo") +
       '<div class="sei-form">' +
-        linha("Tipo do Processo:", caixa("Tipo indicado pela Seção de Pessoal")) +
+        linha("Tipo do Processo:", caixa(o.tipoProcesso || "Tipo indicado pela Seção de Pessoal")) +
         linha("Especificação:", caixa(o.especificacao), 1) +
         linha("Classificação por Assuntos:", caixa("(preenchida pelo SEI)", true)) +
         linha("Interessados:", caixa(o.interessado), 2) +
@@ -3322,14 +3510,15 @@ const SEI_AJUDA = (function () {
       "</div>");
   }
 
-  function telaTipoDocumento(alvo) {
-    const itens = alvo === "Externo" ? ["Externo", "Despacho", "Requerimento", "Ofício"] : ["Externo", alvo, "Ofício", "Memorando"];
+  function telaTipoDocumento(alvo, proprios) {
+    const itens = proprios ? proprios.itens : (alvo === "Externo" ? ["Externo", "Despacho", "Requerimento", "Ofício"] : ["Externo", alvo, "Ofício", "Memorando"]);
+    const eAlvo = function (t) { return proprios ? true : t === alvo; };
     return moldura({ chave: alvo === "Despacho" ? "despacho" : "tipo-documento" },
       titulo("Gerar Documento") +
       '<div class="sei-escolha"><span class="sei-escolha-tit">Escolha o Tipo do Documento:</span><span class="sei-mais">+</span></div>' +
-      '<div class="sei-linha sei-alvo" data-n="1">' + caixa(alvo.toLowerCase()) + "</div>" +
+      '<div class="sei-linha sei-alvo" data-n="1">' + caixa(proprios ? proprios.filtro : alvo.toLowerCase()) + "</div>" +
       '<div class="sei-opcoes">' + itens.map(function (t) {
-        return '<span class="sei-opcao' + (t === alvo ? " sei-alvo" : " apagado") + '"' + (t === alvo ? ' data-n="2"' : "") + ">" + esc(t) + "</span>";
+        return '<span class="sei-opcao' + (eAlvo(t) ? " sei-alvo" : " apagado") + '"' + (eAlvo(t) ? ' data-n="2"' : "") + ">" + esc(t) + "</span>";
       }).join("") + "</div>");
   }
 
@@ -3549,10 +3738,14 @@ const SEI_AJUDA = (function () {
     const temReq = !!(g.minuta && !g.minuta.proprio);
     const proprio = !!(g.minuta && g.minuta.proprio);
     const pr = proprio ? g.minuta.proprio : null;
+    /* tipos próprios do assunto no SEI (ex.: SISMEPE), quando o guia os define */
+    const S = g.sei || null;
+    const negrito = function (t) { return esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"); };
+    const opcoesS = function (pares) { return pares.map(function (o) { return b(o[1]) + " (" + o[0] + ")"; }).join(" ou "); };
     /* quando o requerimento cita o nº SEI de cada anexo (Anexo C), os anexos entram antes dele */
     const anexosAntes = !!(pr && pr.anexosAntes);
     const docsAnexos = anexos.filter(function (x) { return !x.quando; }).slice(0, 5).map(function (x) { return { nome: x.nome }; });
-    const docReq = (temReq || proprio) ? [{ nome: "Requerimento", assinado: true }] : [];
+    const docReq = (temReq || proprio) ? [{ nome: S ? S.documentos[0][1] : "Requerimento", assinado: true }] : [];
     const docsArvore = anexosAntes ? docsAnexos.concat(docReq) : docReq.concat(docsAnexos);
     const nivelTexto = sensivel
       ? "marque " + b("Restrito") + " e, em Hipótese Legal, escolha " + b("Informação Pessoal") + " — este pedido tem documento com dado de saúde."
@@ -3633,7 +3826,16 @@ const SEI_AJUDA = (function () {
       acoes: ["No menu à esquerda, clique em " + b("Iniciar Processo") + ". Se o menu estiver escondido, clique no ícone de três traços (☰) para exibi-lo."]
     });
 
-    req.push({
+    req.push(S ? {
+      fase: F2, titulo: "Escolha o tipo do processo",
+      intro: "Este assunto tem tipo de processo próprio no SEI.",
+      tela: telaTipoProcesso(S.filtro, S.processos.map(function (o) { return o[1]; })),
+      acoes: [
+        "Digite " + b(S.filtro) + " no filtro.",
+        "Clique em " + opcoesS(S.processos) + ".",
+        "Não apareceu? Clique no " + b("+") + " ao lado de “Escolha o Tipo do Processo” para ver todos os tipos."
+      ]
+    } : {
       fase: F2, titulo: "Escolha o tipo do processo",
       intro: "O tipo do processo organiza o pedido no SEI. Use o tipo que a Seção de Pessoal indicar para este assunto.",
       tela: telaTipoProcesso(palavraChave(g)),
@@ -3648,11 +3850,12 @@ const SEI_AJUDA = (function () {
     req.push({
       fase: F2, titulo: "Preencha os dados do processo",
       intro: "Só três campos pedem a sua atenção. Os outros o SEI preenche ou ficam em branco.",
-      tela: telaDadosProcesso({ especificacao: especificacao, interessado: interessado, restrito: sensivel }),
+      tela: S ? telaDadosProcesso({ especificacao: S.especificacoes[0][1], interessado: interessado, restrito: true, tipoProcesso: S.processos[0][1] })
+        : telaDadosProcesso({ especificacao: especificacao, interessado: interessado, restrito: sensivel }),
       acoes: [
-        "Especificação: um resumo curto do pedido. Sugestão: " + b(especificacao) + ".",
+        S ? "Especificação: " + opcoesS(S.especificacoes) + "." : "Especificação: um resumo curto do pedido. Sugestão: " + b(especificacao) + ".",
         "Interessados: digite o seu nome, espere a lista aparecer e escolha o seu nome.",
-        "Nível de acesso: " + nivelTexto,
+        "Nível de acesso: " + (S ? negrito(S.nivel) : nivelTexto),
         "Clique em " + b("Salvar") + ". O SEI mostra o número do processo: anote."
       ]
     });
@@ -3684,7 +3887,15 @@ const SEI_AJUDA = (function () {
         tela: telaProcesso({ docs: anexosAntes ? docsAnexos : [], selProc: true, alvo: "Incluir Documento", n: 1 }),
         acoes: ["Na barra de ícones, clique em " + b("Incluir Documento") + " (folha com sinal de mais). Passe o mouse sobre os ícones para ver o nome de cada um."]
       });
-      req.push({
+      req.push(S ? {
+        fase: F2, titulo: "Escolha o documento do assunto",
+        intro: "Este assunto tem documento próprio no SEI, escrito no próprio SEI.",
+        tela: telaTipoDocumento(S.documentos[0][1], { filtro: S.filtro, itens: S.documentos.map(function (o) { return o[1]; }) }),
+        acoes: [
+          "Digite " + b(S.filtro) + " no filtro.",
+          "Clique em " + opcoesS(S.documentos) + "."
+        ]
+      } : {
         fase: F2, titulo: "Escolha o documento Requerimento",
         intro: "O SEI lista os tipos de documento. Os documentos internos são escritos no próprio SEI.",
         tela: telaTipoDocumento("Requerimento"),
@@ -3695,16 +3906,21 @@ const SEI_AJUDA = (function () {
       });
       req.push({
         fase: F2, titulo: "Confirme os dados do documento",
-        intro: proprio ? "O texto do pedido vai ser colado da Central." : "O modelo do requerimento do CBMPE já vem pronto no tipo Requerimento.",
-        tela: telaGerarDocumento({ tipo: "Requerimento", interessado: interessado, restrito: sensivel }),
+        intro: S ? "O documento do assunto já vem com instruções e com as partes do pedido." : (proprio ? "O texto do pedido vai ser colado da Central." : "O modelo do requerimento do CBMPE já vem pronto no tipo Requerimento."),
+        tela: telaGerarDocumento({ tipo: S ? S.documentos[0][1] : "Requerimento", interessado: interessado, restrito: S ? true : sensivel }),
         acoes: [
           "Texto Inicial: deixe " + b("Nenhum") + ".",
-          "Nível de acesso: o mesmo do processo.",
+          "Nível de acesso: " + (S ? negrito(S.nivel) : "o mesmo do processo."),
           "Clique em " + b("Confirmar Dados") + ". O editor abre em outra janela."
         ]
       });
       if (proprio) {
-        req.push({
+        req.push(S && S.editar ? {
+          fase: F2, titulo: "Preencha o documento e salve",
+          intro: "O texto do requerimento vem da Central (" + (pr.modelo || pr.titulo) + "); o restante do documento você preenche no próprio SEI.",
+          tela: telaEditor({ modo: "proprio", tituloTexto: tituloProprio(pr), trecho: pr.trechoSei, tabelaN: 0, salvarN: S.editar.length }),
+          acoes: S.editar.map(negrito)
+        } : {
           fase: F2, titulo: anexosAntes ? "Cole o texto, preencha os números e salve" : "Cole o texto e salve",
           intro: "O requerimento deste assunto tem modelo próprio (" + (pr.modelo || pr.titulo) + ").",
           tela: telaEditor({ modo: "proprio", tituloTexto: tituloProprio(pr), trecho: pr.trechoSei, tabelaN: anexosAntes ? 2 : 0, salvarN: anexosAntes ? 3 : 2 }),
@@ -4442,6 +4658,13 @@ const SEI_AJUDA = (function () {
                 return '<li><span class="passo-num" aria-hidden="true">' + (i + 1) + '</span><div class="passo-txt"><strong>' + esc(p.t) + "</strong><p>" + esc(p.d) + "</p></div></li>";
               }).join("") + "</ol>" +
             "</section>" +
+            (g.aposEnvio && g.aposEnvio.length ? '<section class="bloco" aria-labelledby="t-depois">' +
+              '<h2 id="t-depois">Depois do envio</h2>' +
+              '<p class="depois-sub">Estas etapas são conduzidas pela ' + esc(CONFIG.seiPessoal) + ", pelo Comando e pelos órgãos indicados em cada uma. Estão aqui para você acompanhar o andamento.</p>" +
+              '<ul class="passos passos-depois">' + g.aposEnvio.map(function (p) {
+                return '<li><span class="passo-num" aria-hidden="true">' + ic("seta") + '</span><div class="passo-txt"><strong>' + esc(p.t) + "</strong><p>" + esc(p.d) + "</p></div></li>";
+              }).join("") + "</ul>" +
+            "</section>" : "") +
             quadrosHTML(g) +
             formulariosHTML(g) +
             '<section class="bloco" id="docs" aria-labelledby="t-docs">' +
@@ -4772,10 +4995,12 @@ const SEI_AJUDA = (function () {
         }).join("") + "</tbody></table>";
     };
 
+    /* blocos pode ser uma função dos dados do pedido (ex.: inclusão ou exclusão no SISMEPE) */
+    const blocos = typeof pr.blocos === "function" ? pr.blocos(p) : pr.blocos;
     const doc = function (modo) {
       if (modo === "txt") {
         const linhas = [];
-        pr.blocos.forEach(function (b) {
+        blocos.forEach(function (b) {
           if (b.tipo === "linhas") linhas.push(b.txt.map(function (t) { return f(t, "txt"); }).join("\n"));
           else if (b.tipo === "local") linhas.push(local);
           else if (b.tipo === "assin") linhas.push("\n" + f(b.txt, "txt") + (b.sub ? "\n" + b.sub : ""));
@@ -4790,7 +5015,7 @@ const SEI_AJUDA = (function () {
       const par = function (conteudo, cls, estilo) {
         return "<p" + (!limpo && cls ? ' class="' + cls + '"' : "") + (limpo && estilo ? ' style="' + estilo + '"' : "") + ">" + conteudo + "</p>";
       };
-      return pr.blocos.map(function (b) {
+      return blocos.map(function (b) {
         if (b.tipo === "tit") return par("<b>" + f(b.txt, modo) + "</b>", "req-tit", "text-align:center");
         if (b.tipo === "sub") return par("<b>" + f(b.txt, modo) + "</b>", "req-sub", "text-align:center");
         if (b.tipo === "linhas") return par(b.txt.map(function (t) { return f(t, modo); }).join("<br>"), "req-linhas");
